@@ -14,16 +14,6 @@ export function extraerSegmentos(texto, airlineCode) {
   for (let b = 1; b < bloquesKIU.length; b++) {
     const bloque = bloquesKIU[b];
 
-    const vueloRegex = new RegExp(
-      `\\d+\\s+${code}\\s+\\d+\\s+[^\\n]+\\s+[A-Z]{3}\\s+[A-Z]{3}\\s+\\d{2}:\\d{2}\\s+\\d{2}:\\d{2}`,
-    );
-    const tieneVuelos = bloque.match(vueloRegex);
-    const esBloqueSoloTotales = bloque.includes('TOTALS') && bloque.includes('FARE (IN COP)');
-
-    if (esBloqueSoloTotales && !tieneVuelos) {
-      continue;
-    }
-
     const fechaMatch = bloque.match(/(MON|TUE|WED|THU|FRI|SAT|SUN)\s+(\d{2})([A-Z]{3})(\d{2})/);
     if (!fechaMatch) continue;
 
@@ -31,8 +21,7 @@ export function extraerSegmentos(texto, airlineCode) {
     const mes = fechaMatch[3];
     const anioCorto = parseInt(fechaMatch[4]);
     const anio = 2000 + anioCorto;
-    const fecha = formatearFecha(diaStr, mes, anioCorto);
-    const dia = parseInt(diaStr);
+    const fechaBase = { dia: diaStr, mes, anio };
 
     const rutasStdRegex = new RegExp(
       `(?:^|\\n)\\s*(?:\\d+\\s+)?${code}\\s+\\d+\\s+[^\\n]+\\s+([A-Z]{3})\\s+([A-Z]{3})\\s+\\d{2}:\\d{2}\\s+\\d{2}:\\d{2}`,
@@ -41,22 +30,23 @@ export function extraerSegmentos(texto, airlineCode) {
     const todasRutas = bloque.match(rutasStdRegex);
 
     const rutasSS1Regex = new RegExp(
-      `(?:^|\\n)\\s*\\d+\\s+${code}[A-Z0-9]+\\s+\\d+[A-Z]{3}\\s+[A-Z]{2}\\s+([A-Z]{3})([A-Z]{3})\\s+SS\\d+\\s+\\d{4}\\s+\\d{4}`,
+      `^\\s*\\d+\\s+${code}[A-Z0-9]+\\s+(\\d{1,2})([A-Z]{3})\\s+[A-Z]{2}\\s+([A-Z]{3})([A-Z]{3})\\s+SS\\d+\\s+(\\d{4})\\s+(\\d{4})`,
       'gm',
     );
-    const rutasSS1 = bloque.match(rutasSS1Regex);
+    const seleccionados = [...bloque.matchAll(rutasSS1Regex)];
 
-    if (rutasSS1 && rutasSS1.length > 0) {
-      const ss1MatchRegex = new RegExp(
-        `\\d+\\s+${code}[A-Z0-9]+\\s+\\d+[A-Z]{3}\\s+[A-Z]{2}\\s+([A-Z]{3})([A-Z]{3})\\s+SS\\d+\\s+(\\d{4})\\s+(\\d{4})`,
-      );
-      for (const ruta of rutasSS1) {
-        const match = ruta.match(ss1MatchRegex);
-        if (match && /^[A-Z]{3}$/.test(match[1]) && /^[A-Z]{3}$/.test(match[2])) {
-          const salida = match[3].substring(0, 2) + ':' + match[3].substring(2);
-          const llegada = match[4].substring(0, 2) + ':' + match[4].substring(2);
-          agregarSegmento(segmentos, match[1], match[2], salida, llegada, fecha, dia, mes, anio);
-        }
+    if (seleccionados.length) {
+      for (const [, diaSS, mesSS, origen, destino, salida, llegada] of seleccionados) {
+        const anioSS = mes === 'DEC' && mesSS === 'JAN' ? anio + 1 : anio;
+        agregarSegmento(
+          segmentos,
+          origen,
+          destino,
+          salida.slice(0, 2) + ':' + salida.slice(2),
+          llegada.slice(0, 2) + ':' + llegada.slice(2),
+          fechaBase,
+          { dia: diaSS, mes: mesSS, anio: anioSS },
+        );
       }
     } else if (todasRutas) {
       const rutaMatchRegex = new RegExp(
@@ -65,7 +55,7 @@ export function extraerSegmentos(texto, airlineCode) {
       for (const ruta of todasRutas) {
         const match = ruta.match(rutaMatchRegex);
         if (match && /^[A-Z]{3}$/.test(match[1]) && /^[A-Z]{3}$/.test(match[2])) {
-          agregarSegmento(segmentos, match[1], match[2], match[3], match[4], fecha, dia, mes, anio);
+          agregarSegmento(segmentos, match[1], match[2], match[3], match[4], fechaBase);
         }
       }
     }
@@ -74,14 +64,24 @@ export function extraerSegmentos(texto, airlineCode) {
   return segmentos;
 }
 
-function agregarSegmento(segmentos, origen, destino, salida, llegada, fecha, dia, mes, anio) {
+function agregarSegmento(
+  segmentos,
+  origen,
+  destino,
+  salida,
+  llegada,
+  fechaBase,
+  fechaVuelo = fechaBase,
+) {
+  const { dia, mes, anio } = fechaVuelo;
   const seg = {
     origen,
     destino,
     origenCiudad: formatearCiudad(origen),
     destinoCiudad: formatearCiudad(destino),
-    fecha,
-    dia,
+    fecha: formatearFecha(dia.padStart(2, '0'), mes, anio - 2000),
+    fechaDisponibilidad: formatearFecha(fechaBase.dia, fechaBase.mes, fechaBase.anio - 2000),
+    dia: Number(dia),
     mes,
     anio,
     salida,
@@ -105,18 +105,9 @@ function agregarSegmento(segmentos, origen, destino, salida, llegada, fecha, dia
 export function detectarTipo(segmentos) {
   if (segmentos.length <= 1) return 'unico';
 
-  const primerFecha = `${segmentos[0].anio}-${segmentos[0].mes}-${segmentos[0].dia}`;
-  let mismaFecha = true;
-
-  for (let i = 1; i < segmentos.length; i++) {
-    const fechaActual = `${segmentos[i].anio}-${segmentos[i].mes}-${segmentos[i].dia}`;
-    if (fechaActual !== primerFecha) {
-      mismaFecha = false;
-      break;
-    }
-  }
-
-  if (!mismaFecha) return 'tramos';
+  // Los vuelos de una misma disponibilidad pueden continuar después de medianoche.
+  const fechaBase = (s) => s.fechaDisponibilidad ?? `${s.dia}-${s.mes}-${s.anio}`;
+  if (segmentos.some((s) => fechaBase(s) !== fechaBase(segmentos[0]))) return 'tramos';
 
   for (let i = 0; i < segmentos.length - 1; i++) {
     if (segmentos[i].destino !== segmentos[i + 1].origen) {

@@ -9,23 +9,20 @@ export function formatearFecha(dia, mes, anioCorto) {
   return `${dia} ${mes} ${2000 + anioCorto}`;
 }
 
+const meses = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const minutosPorDia = 24 * 60;
+
+function fechaUTC(dia, mes, anio) {
+  const indice = meses.indexOf(mes);
+  const fecha = new Date(Date.UTC(anio, indice, Number(dia)));
+  return indice >= 0 && fecha.getUTCDate() === Number(dia) ? fecha : null;
+}
+
 export function formatearFechaCompleta(dia, mes, anio) {
-  const meses = {
-    JAN: 0,
-    FEB: 1,
-    MAR: 2,
-    APR: 3,
-    MAY: 4,
-    JUN: 5,
-    JUL: 6,
-    AUG: 7,
-    SEP: 8,
-    OCT: 9,
-    NOV: 10,
-    DEC: 11,
-  };
-  const fecha = new Date(anio, meses[mes], parseInt(dia));
+  const fecha = fechaUTC(dia, mes, anio);
+  if (!fecha) return 'Fecha por confirmar';
   return fecha.toLocaleDateString('es-CO', {
+    timeZone: 'UTC',
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -33,25 +30,54 @@ export function formatearFechaCompleta(dia, mes, anio) {
   });
 }
 
+function minutosDelDia(hora) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) return NaN;
+  const [h, m] = hora.split(':').map(Number);
+  return h * 60 + m;
+}
+
 export function calcularDuracionVuelo(salida, llegada) {
-  const [h1, m1] = salida.split(':').map(Number);
-  const [h2, m2] = llegada.split(':').map(Number);
-
-  let minDiff = h2 * 60 + m2 - (h1 * 60 + m1);
-  if (minDiff < 0) minDiff += 24 * 60;
-
-  const h = Math.floor(minDiff / 60);
-  const m = minDiff % 60;
+  const minutos = (minutosDelDia(llegada) - minutosDelDia(salida) + minutosPorDia) % minutosPorDia;
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
 
   if (h > 0 && m > 0) return `${h}h ${m}min`;
   if (h > 0) return `${h}h`;
   return `${m}min`;
 }
 
+function horarioSegmento(seg) {
+  const fecha = fechaUTC(seg.dia, seg.mes, seg.anio);
+  const inicioDia = fecha ? fecha.getTime() / 60000 : NaN;
+  const salida = minutosDelDia(seg.salida);
+  const llegada = minutosDelDia(seg.llegada);
+  const llegaAlDiaSiguiente = llegada < salida;
+  return {
+    salida: inicioDia + salida,
+    llegada: inicioDia + llegada + (llegaAlDiaSiguiente ? minutosPorDia : 0),
+    llegaAlDiaSiguiente,
+  };
+}
+
+function duracionConexion(minutos) {
+  if (!Number.isFinite(minutos) || minutos < 0) return '';
+  const horas = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  if (!horas) return `${resto} min`;
+  return resto ? `${horas} h ${String(resto).padStart(2, '0')} min` : `${horas} h`;
+}
+
+function totalConexion(horarios) {
+  for (let i = 0; i < horarios.length; i++) {
+    const { salida, llegada } = horarios[i];
+    if (!Number.isFinite(salida) || !Number.isFinite(llegada)) return '';
+    if (i > 0 && salida < horarios[i - 1].llegada) return '';
+  }
+  return duracionConexion(horarios.at(-1).llegada - horarios[0].salida);
+}
+
 export function calcularDuracionTotal(segmentos) {
-  const primeraSalida = segmentos[0].salida;
-  const ultimaLlegada = segmentos[segmentos.length - 1].llegada;
-  return calcularDuracionVuelo(primeraSalida, ultimaLlegada);
+  return totalConexion(segmentos.map(horarioSegmento));
 }
 
 export function generarMensaje(segmentos, tipo, equipaje, totalNumerico, pasajeros = 1) {
@@ -87,10 +113,21 @@ export function generarMensaje(segmentos, tipo, equipaje, totalNumerico, pasajer
     msg += `📍 *Ruta:* ${primer.origenCiudad} → ${ultimo.destinoCiudad}\n`;
     msg += `📅 *Fecha:* ${formatearFechaCompleta(primer.dia, primer.mes, primer.anio)}\n\n`;
     msg += `🕐 *Horario*\n`;
+    const horarios = segmentos.map(horarioSegmento);
     segmentos.forEach((seg, i) => {
-      msg += `• Tramo ${i + 1}: ${seg.salida} → ${seg.llegada} (${calcularDuracionVuelo(seg.salida, seg.llegada)})\n`;
+      if (i > 0) {
+        const espera = duracionConexion(horarios[i].salida - horarios[i - 1].llegada);
+        msg += `🕐 *Escala en ${seg.origenCiudad}${espera ? ': ' + espera : ''}*\n`;
+        if (seg.fecha !== segmentos[i - 1].fecha) {
+          msg += `📅 ${formatearFechaCompleta(seg.dia, seg.mes, seg.anio)}\n`;
+        }
+      }
+      const diaLlegada = horarios[i].llegaAlDiaSiguiente ? ' (+1 día)' : '';
+      msg += `${seg.salida} – ${seg.llegada}${diaLlegada} | ${seg.origenCiudad} → ${seg.destinoCiudad}\n`;
     });
-    msg += `• Duración total: ${calcularDuracionTotal(segmentos)} — vuelo con conexión\n\n`;
+    const duracionTotal = totalConexion(horarios);
+    if (duracionTotal) msg += `*Duración total: ${duracionTotal}*\n`;
+    msg += '\n';
     msg += `🧳 *Equipaje incluido*\n`;
     if (equipaje.menorPeso) {
       msg += `• Bodega: hasta ${equipaje.menorPeso} kg\n`;

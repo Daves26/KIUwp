@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {
   extraerSegmentos,
   detectarTipo,
@@ -236,6 +237,54 @@ ejecutarPrueba(3, 'MÚLTIPLES TRAYECTOS (3 TRAMOS)', input3);
 ejecutarPrueba(4, 'VUELO EN CONEXIÓN (LPZ → EOH → BOG)', input4);
 ejecutarPrueba(5, '3 PASAJEROS', input5);
 ejecutarPrueba(6, '113MAYLPZBOG - 2 PASAJEROS, 2 OPCIONES DE VUELO', input6);
+
+const diurna = generarCotizacion(input4);
+assert.equal(diurna.tipo, 'conexion');
+assert.ok(
+  diurna.mensaje.includes(
+    [
+      '11:20 – 12:40 | San Gil (LPZ) → Medellín (EOH)',
+      '🕐 *Escala en Medellín (EOH): 3 h 03 min*',
+      '15:43 – 16:55 | Medellín (EOH) → Bogotá (BOG)',
+      '*Duración total: 5 h 35 min*',
+    ].join('\n'),
+  ),
+);
+assert.ok(diurna.mensaje.includes('$720.000 COP'));
+
+const finDeAnio = `** KIU AVAILABILITY ** TO BOG/BOGOTA, CO THU 31DEC26
+  1 9R8840Y 31DEC TH LPZEOH SS1 2210 0010
+  2 9R8605Y 01JAN FR EOHBOG SS1 0145 0300
+  FARE (IN COP)
+  TOTALS 1 570000 119300 0 689300`;
+const nocturna = generarCotizacion(finDeAnio);
+assert.equal(nocturna.tipo, 'conexion');
+assert.equal(nocturna.segmentos[1].anio, 2027);
+assert.match(nocturna.mensaje, /22:10 – 00:10 \(\+1 día\)/);
+assert.match(nocturna.mensaje, /Escala en Medellín \(EOH\): 1 h 35 min/);
+assert.match(nocturna.mensaje, /viernes, 1 de enero de 2027/);
+assert.match(nocturna.mensaje, /Duración total: 4 h 50 min/);
+
+const esperaHastaManana = generarCotizacion(finDeAnio.replace('2210 0010', '2110 2310'));
+assert.match(esperaHastaManana.mensaje, /Escala en Medellín \(EOH\): 2 h 35 min/);
+assert.match(esperaHastaManana.mensaje, /Duración total: 5 h 50 min/);
+
+const tresVuelos = generarCotizacion(
+  input4.replace('1543 1655', '1543 1655\n  3 9R8610Y 27MAY WE BOGCLO SS1 1800 1900'),
+);
+assert.equal(tresVuelos.tipo, 'conexion');
+assert.deepEqual(tresVuelos.mensaje.match(/Escala en [^*]+/g), [
+  'Escala en Medellín (EOH): 3 h 03 min',
+  'Escala en Bogotá (BOG): 1 h 05 min',
+]);
+assert.match(tresVuelos.mensaje, /18:00 – 19:00 \| Bogotá \(BOG\) → Cali \(CLO\)/);
+assert.match(tresVuelos.mensaje, /Duración total: 7 h 40 min/);
+
+const solapada = generarCotizacion(input4.replace('1543 1655', '1200 1312'));
+assert.match(solapada.mensaje, /\*Escala en Medellín \(EOH\)\*/);
+assert.doesNotMatch(solapada.mensaje, /Duración total/);
+assert.equal(generarCotizacion(input2).tipo, 'tramos');
+assert.doesNotMatch(generarCotizacion(input1).mensaje, /Escala en/);
 
 console.log('');
 console.log('✓ TODAS LAS PRUEBAS COMPLETADAS');
