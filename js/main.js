@@ -23,10 +23,7 @@ function mostrarResultado(resultado) {
   resultadoActual = resultado;
   const salida = document.getElementById('resultado');
   salida.className = `sh-result ${CLASES_RESULTADO[resultado.estado]}`;
-  salida.textContent =
-    resultado.mensaje ??
-    MENSAJES_ERROR[resultado.motivo] ??
-    'Aquí aparecerá la cotización generada...';
+  salida.textContent = resultado.mensaje ?? MENSAJES_ERROR[resultado.motivo] ?? '';
 
   document.getElementById('estadoCopia').textContent = '';
   actualizarBotonCopiar();

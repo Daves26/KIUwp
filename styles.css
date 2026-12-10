@@ -201,10 +201,6 @@ button:focus-visible {
   resize: vertical;
 }
 
-.sh-textarea::placeholder {
-  font-family: var(--font-ui);
-}
-
 .sh-textarea:focus,
 .sh-config-row:focus-within {
   border-color: var(--accent);
@@ -213,23 +209,10 @@ button:focus-visible {
   box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
-.sh-textarea::placeholder,
-.sh-result.placeholder {
-  color: var(--muted);
-  opacity: 1;
-}
-
 .sh-result {
   overflow: auto;
   overflow-wrap: anywhere;
   white-space: pre-line;
-}
-
-.sh-result.placeholder {
-  display: grid;
-  place-items: center;
-  text-align: center;
-  white-space: normal;
 }
 
 .sh-result.success {
