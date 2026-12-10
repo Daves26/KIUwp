@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#343434" />
+    <meta name="theme-color" content="#060914" />
     <title>Cotizador KIU → WhatsApp</title>
     <link rel="stylesheet" href="styles.css" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
@@ -12,11 +12,16 @@
     <link rel="apple-touch-icon" href="favicon_32.png" />
   </head>
   <body>
-    <div class="sh-wrap">
-      <div class="sh-hero">
+    <canvas class="sh-starfield" id="starfield" aria-hidden="true"></canvas>
+
+    <main class="sh-wrap">
+      <header class="sh-hero">
         <div class="sh-window-title">
-          <span class="sh-window-mark" aria-hidden="true">&gt;_</span>
-          <h1>Cotizador KIU</h1>
+          <span class="sh-window-mark" aria-hidden="true"></span>
+          <div>
+            <h1>Cotizador KIU</h1>
+            <p>Convierte texto de KIU en cotizaciones listas para WhatsApp.</p>
+          </div>
         </div>
         <div class="sh-hero-actions">
           <button
@@ -77,15 +82,11 @@
             </svg>
           </button>
         </div>
-      </div>
-
-      <div class="sh-intro">
-        <span class="sh-intro-tag">KIU / WHATSAPP</span>
-      </div>
+      </header>
 
       <div class="sh-body">
-        <div class="sh-panel-left">
-          <label class="sh-label" for="inputKIU"><span>01 / ENTRADA</span> Texto de KIU</label>
+        <div class="sh-panel">
+          <label class="sh-label" for="inputKIU">Texto de KIU</label>
           <textarea
             class="sh-textarea"
             id="inputKIU"
@@ -99,12 +100,12 @@
           </div>
         </div>
 
-        <div class="sh-panel-right">
-          <div class="sh-result-label"><span>02 / SALIDA</span> Resultado</div>
+        <div class="sh-panel">
+          <h2 class="sh-label">Cotización para WhatsApp</h2>
           <div class="sh-result placeholder" id="resultado" aria-live="polite">
             Aquí aparecerá la cotización generada...
           </div>
-          <div class="sh-copy-wrap">
+          <div class="sh-actions">
             <button
               class="btn-secondary btn-copy"
               id="btnCopiar"
@@ -116,11 +117,11 @@
         </div>
       </div>
 
-      <div class="sh-footer">
-        <span><span class="sh-status-light" aria-hidden="true"></span> LISTO</span>
-        <span>CTRL + ENTER &nbsp;·&nbsp; GENERAR</span>
-      </div>
-    </div>
+      <footer class="sh-footer">
+        <span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> Generar</span>
+        <span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> Limpiar</span>
+      </footer>
+    </main>
 
     <div
       class="sh-config-modal"

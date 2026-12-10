@@ -6,6 +6,7 @@ import {
   extraerPasajeros,
 } from './parser.js';
 import { generarMensaje } from './formatter.js';
+import { iniciarCampoEstelar } from './starfield.js';
 import {
   cargarConfiguracion,
   guardarConfiguracion,
@@ -89,22 +90,15 @@ function toggleAyudaTeclado() {
 }
 
 function toggleDarkMode() {
-  const html = document.documentElement;
-  const current = html.getAttribute('data-theme');
-  const next = current === 'dark' ? 'light' : 'dark';
-  html.setAttribute('data-theme', next);
-  localStorage.setItem('kiuwpTheme', next);
+  const tema = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  aplicarTema(tema);
+  localStorage.setItem('kiuwpTheme', tema);
 }
 
-function cargarTema() {
-  const saved = localStorage.getItem('kiuwpTheme');
-  if (saved) {
-    document.documentElement.setAttribute('data-theme', saved);
-    return;
-  }
-  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    document.documentElement.setAttribute('data-theme', 'dark');
-  }
+function aplicarTema(tema) {
+  document.documentElement.dataset.theme = tema;
+  document.querySelector('meta[name="theme-color"]').content =
+    tema === 'light' ? '#edf1fa' : '#060914';
 }
 
 function registrarSW() {
@@ -197,8 +191,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnDarkMode').addEventListener('click', toggleDarkMode);
 
-  cargarTema();
+  const temaGuardado = localStorage.getItem('kiuwpTheme');
+  aplicarTema(temaGuardado === 'light' ? 'light' : 'dark');
   registrarSW();
+  iniciarCampoEstelar(document.getElementById('starfield'));
 });
 
 window.generarCotizacion = generarCotizacion;

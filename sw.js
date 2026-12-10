@@ -1,10 +1,11 @@
-const CACHE = 'kiuwp-v3';
+const CACHE = 'kiuwp-v4';
 
 const STATIC_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './js/main.js',
+  './js/starfield.js',
   './js/parser.js',
   './js/formatter.js',
   './js/config.js',
@@ -17,7 +18,10 @@ const STATIC_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(STATIC_ASSETS)).then(() => self.skipWaiting()),
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll(STATIC_ASSETS))
+      .then(() => self.skipWaiting()),
   );
 });
 
@@ -31,7 +35,5 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request)),
-  );
+  event.respondWith(caches.match(event.request).then((cached) => cached || fetch(event.request)));
 });
