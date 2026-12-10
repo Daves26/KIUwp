@@ -70,8 +70,33 @@ function copiarTexto() {
   });
 }
 
+async function pegarTexto(evento) {
+  const boton = evento.currentTarget;
+  const entrada = document.getElementById('inputKIU');
+  const estado = document.getElementById('estadoPortapapeles');
+  boton.disabled = true;
+  estado.textContent = '';
+
+  try {
+    const texto = await navigator.clipboard.readText();
+    if (!texto.trim()) {
+      estado.textContent = 'El portapapeles no contiene texto.';
+      return;
+    }
+
+    entrada.value = texto;
+    entrada.setSelectionRange(entrada.value.length, entrada.value.length);
+  } catch {
+    estado.textContent = 'No se pudo leer el portapapeles. Pega el texto directamente en el campo.';
+  } finally {
+    boton.disabled = false;
+    entrada.focus();
+  }
+}
+
 function limpiarTexto() {
   document.getElementById('inputKIU').value = '';
+  document.getElementById('estadoPortapapeles').textContent = '';
   const resultado = document.getElementById('resultado');
   resultado.innerText = 'Aquí aparecerá la cotización generada...';
   resultado.className = 'sh-result placeholder';
@@ -98,15 +123,7 @@ function toggleDarkMode() {
 function aplicarTema(tema) {
   document.documentElement.dataset.theme = tema;
   document.querySelector('meta[name="theme-color"]').content =
-    tema === 'light' ? '#edf1fa' : '#060914';
-}
-
-function registrarSW() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // SW registration failed — app works fine without it
-    });
-  }
+    tema === 'light' ? '#edf1fa' : '#050710';
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -124,6 +141,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  document.getElementById('btnPegar').addEventListener('click', pegarTexto);
+  document.getElementById('inputKIU').addEventListener('input', () => {
+    document.getElementById('estadoPortapapeles').textContent = '';
+  });
   document.getElementById('btnGenerar').addEventListener('click', generarCotizacion);
   document.getElementById('btnCopiar').addEventListener('click', copiarTexto);
   document.getElementById('btnAyuda').addEventListener('click', toggleAyudaTeclado);
@@ -193,7 +214,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const temaGuardado = localStorage.getItem('kiuwpTheme');
   aplicarTema(temaGuardado === 'light' ? 'light' : 'dark');
-  registrarSW();
   iniciarCampoEstelar(document.getElementById('starfield'));
 });
 

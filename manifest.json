@@ -5,21 +5,21 @@
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#060914",
-  "background_color": "#060914",
+  "theme_color": "#050710",
+  "background_color": "#050710",
   "icons": [
     {
-      "src": "favicon_32.png",
+      "src": "favicon_32.png?v=2",
       "sizes": "32x32",
       "type": "image/png"
     },
     {
-      "src": "favicon.ico",
-      "sizes": "48x48",
+      "src": "favicon.ico?v=2",
+      "sizes": "16x16 32x32 48x48",
       "type": "image/x-icon"
     },
     {
-      "src": "favicon.svg",
+      "src": "favicon.svg?v=2",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
