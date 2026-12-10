@@ -5,10 +5,6 @@ export function formatearCiudad(codigo) {
   return datos ? `${datos.ciudad} (${codigo})` : codigo;
 }
 
-export function formatearFecha(dia, mes, anioCorto) {
-  return `${dia} ${mes} ${2000 + anioCorto}`;
-}
-
 const meses = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const minutosPorDia = 24 * 60;
 
@@ -80,16 +76,16 @@ export function calcularDuracionTotal(segmentos) {
   return totalConexion(segmentos.map(horarioSegmento));
 }
 
-export function generarMensaje(segmentos, tipo, equipaje, totalNumerico, pasajeros = 1) {
+export function generarMensaje({ segmentos, tipo, equipaje, totalConTA, pasajeros }) {
   const formatoCOP = new Intl.NumberFormat('es-CO');
-  const total = formatoCOP.format(totalNumerico);
+  const total = formatoCOP.format(totalConTA);
   const cantTxt = pasajeros === 1 ? 'por persona' : `para ${pasajeros} pasajeros`;
   let msg = '';
 
   if (tipo === 'unico' && segmentos.length === 1) {
     const seg = segmentos[0];
     msg = `✈️ *COTIZACIÓN DE VUELO*\n\n`;
-    msg += `📍 *Ruta:* ${seg.origenCiudad} → ${seg.destinoCiudad}\n`;
+    msg += `📍 *Ruta:* ${formatearCiudad(seg.origen)} → ${formatearCiudad(seg.destino)}\n`;
     msg += `📅 *Fecha:* ${formatearFechaCompleta(seg.dia, seg.mes, seg.anio)}\n\n`;
     msg += `🕐 *Horario*\n`;
     msg += `• Sale: ${seg.salida} (${seg.origen})\n`;
@@ -110,20 +106,22 @@ export function generarMensaje(segmentos, tipo, equipaje, totalNumerico, pasajer
     const ultimo = segmentos[segmentos.length - 1];
 
     msg = `✈️ *COTIZACIÓN DE VUELO*\n\n`;
-    msg += `📍 *Ruta:* ${primer.origenCiudad} → ${ultimo.destinoCiudad}\n`;
+    msg += `📍 *Ruta:* ${formatearCiudad(primer.origen)} → ${formatearCiudad(ultimo.destino)}\n`;
     msg += `📅 *Fecha:* ${formatearFechaCompleta(primer.dia, primer.mes, primer.anio)}\n\n`;
     msg += `🕐 *Horario*\n`;
     const horarios = segmentos.map(horarioSegmento);
     segmentos.forEach((seg, i) => {
+      const origen = formatearCiudad(seg.origen);
       if (i > 0) {
+        const anterior = segmentos[i - 1];
         const espera = duracionConexion(horarios[i].salida - horarios[i - 1].llegada);
-        msg += `🕐 *Escala en ${seg.origenCiudad}${espera ? ': ' + espera : ''}*\n`;
-        if (seg.fecha !== segmentos[i - 1].fecha) {
+        msg += `🕐 *Escala en ${origen}${espera ? ': ' + espera : ''}*\n`;
+        if (seg.dia !== anterior.dia || seg.mes !== anterior.mes || seg.anio !== anterior.anio) {
           msg += `📅 ${formatearFechaCompleta(seg.dia, seg.mes, seg.anio)}\n`;
         }
       }
       const diaLlegada = horarios[i].llegaAlDiaSiguiente ? ' (+1 día)' : '';
-      msg += `${seg.salida} – ${seg.llegada}${diaLlegada} | ${seg.origenCiudad} → ${seg.destinoCiudad}\n`;
+      msg += `${seg.salida} – ${seg.llegada}${diaLlegada} | ${origen} → ${formatearCiudad(seg.destino)}\n`;
     });
     const duracionTotal = totalConexion(horarios);
     if (duracionTotal) msg += `*Duración total: ${duracionTotal}*\n`;
@@ -141,7 +139,7 @@ export function generarMensaje(segmentos, tipo, equipaje, totalNumerico, pasajer
   } else if (tipo === 'tramos') {
     msg = `✈️ *COTIZACIÓN DE VUELO*\n\n`;
     segmentos.forEach((seg, i) => {
-      msg += `📍 *Tramo ${i + 1}:* ${seg.origenCiudad} → ${seg.destinoCiudad}\n`;
+      msg += `📍 *Tramo ${i + 1}:* ${formatearCiudad(seg.origen)} → ${formatearCiudad(seg.destino)}\n`;
       msg += `📅 *Fecha:* ${formatearFechaCompleta(seg.dia, seg.mes, seg.anio)}\n`;
       msg += `🕐 ${seg.salida} - ${seg.llegada} (${calcularDuracionVuelo(seg.salida, seg.llegada)})\n\n`;
     });

@@ -1,73 +1,70 @@
-import {
-  extraerSegmentos,
-  detectarTipo,
-  extraerEquipaje,
-  extraerTotal,
-  extraerPasajeros,
-} from './parser.js';
-import { generarMensaje } from './formatter.js';
+import { cotizar } from './cotizador.js';
 import { iniciarCampoEstelar } from './starfield.js';
-import {
-  cargarConfiguracion,
-  guardarConfiguracion,
-  obtenerTA,
-  cerrarConfiguracion,
-} from './config.js';
+import { cargarConfiguracion, guardarConfiguracion, cerrarConfiguracion } from './config.js';
+
+const CLASES_RESULTADO = { vacia: 'placeholder', valida: 'success', error: 'error' };
+const MENSAJES_ERROR = {
+  'sin-texto': 'Por favor pega el texto de KIU primero',
+  'sin-vuelos': 'No se pudieron detectar vuelos en el texto. Verifica que copiaste desde KIU.',
+  'sin-total': 'No se pudo extraer el total. Verifica que el texto incluya la línea de TOTALS.',
+  'total-invalido':
+    'No se pudo calcular el total. Revisa la tarifa administrativa y los pasajeros.',
+};
+
+let resultadoActual = { estado: 'vacia' };
+
+function actualizarBotonCopiar() {
+  const boton = document.getElementById('btnCopiar');
+  boton.textContent = 'Copiar mensaje';
+  boton.disabled = resultadoActual.estado !== 'valida';
+}
+
+function mostrarResultado(resultado) {
+  resultadoActual = resultado;
+  const salida = document.getElementById('resultado');
+  salida.className = `sh-result ${CLASES_RESULTADO[resultado.estado]}`;
+  salida.textContent =
+    resultado.mensaje ??
+    MENSAJES_ERROR[resultado.motivo] ??
+    'Aquí aparecerá la cotización generada...';
+
+  document.getElementById('estadoCopia').textContent = '';
+  actualizarBotonCopiar();
+}
+
+function invalidarCotizacion() {
+  if (resultadoActual.estado !== 'vacia') mostrarResultado({ estado: 'vacia' });
+}
 
 function generarCotizacion() {
   const texto = document.getElementById('inputKIU').value;
-  const resultado = document.getElementById('resultado');
-
-  if (!texto.trim()) {
-    resultado.innerText = 'Por favor pega el texto de KIU primero';
-    resultado.className = 'sh-result error';
-    return;
-  }
-
-  const config = cargarConfiguracion();
-  const segmentos = extraerSegmentos(texto);
-
-  if (segmentos.length === 0) {
-    resultado.innerText =
-      'No se pudieron detectar vuelos en el texto. Verifica que copiaste desde KIU.';
-    resultado.className = 'sh-result error';
-    return;
-  }
-
-  const tipo = detectarTipo(segmentos);
-  const equipaje = extraerEquipaje(texto);
-  const totalNeto = extraerTotal(texto);
-  const pasajeros = extraerPasajeros(texto);
-
-  if (totalNeto === 0) {
-    resultado.innerText =
-      'No se pudo extraer el total. Verifica que el texto incluya la línea de TOTALS.';
-    resultado.className = 'sh-result error';
-    return;
-  }
-
-  const ta = obtenerTA(tipo, config);
-  const totalConTA = totalNeto + ta * pasajeros;
-  const mensaje = generarMensaje(segmentos, tipo, equipaje, totalConTA, pasajeros);
-
-  resultado.innerText = mensaje;
-  resultado.className = 'sh-result success';
+  mostrarResultado(cotizar(texto, cargarConfiguracion()));
 }
 
-function copiarTexto() {
-  const texto = document.getElementById('resultado').innerText;
-  if (!texto || texto.startsWith('No') || texto.startsWith('Por')) return;
+async function copiarTexto() {
+  const resultado = resultadoActual;
+  const boton = document.getElementById('btnCopiar');
+  if (resultado.estado !== 'valida' || boton.disabled) return;
 
-  navigator.clipboard.writeText(texto).then(() => {
-    const btn = document.querySelector('.btn-copy');
-    const orig = btn.innerText;
-    btn.innerText = '¡Copiado!';
-    btn.disabled = true;
-    setTimeout(() => {
-      btn.innerText = orig;
-      btn.disabled = false;
-    }, 1800);
-  });
+  const estadoCopia = document.getElementById('estadoCopia');
+  estadoCopia.textContent = '';
+  boton.disabled = true;
+
+  try {
+    await navigator.clipboard.writeText(resultado.mensaje);
+  } catch {
+    if (resultado === resultadoActual) {
+      estadoCopia.textContent = 'No se pudo copiar automáticamente. Selecciona y copia el mensaje.';
+      actualizarBotonCopiar();
+    }
+    return;
+  }
+
+  if (resultado !== resultadoActual) return;
+  boton.textContent = '¡Copiado!';
+  setTimeout(() => {
+    if (resultado === resultadoActual) actualizarBotonCopiar();
+  }, 1800);
 }
 
 async function pegarTexto(evento) {
@@ -86,6 +83,7 @@ async function pegarTexto(evento) {
 
     entrada.value = texto;
     entrada.setSelectionRange(entrada.value.length, entrada.value.length);
+    invalidarCotizacion();
   } catch {
     estado.textContent = 'No se pudo leer el portapapeles. Pega el texto directamente en el campo.';
   } finally {
@@ -97,9 +95,7 @@ async function pegarTexto(evento) {
 function limpiarTexto() {
   document.getElementById('inputKIU').value = '';
   document.getElementById('estadoPortapapeles').textContent = '';
-  const resultado = document.getElementById('resultado');
-  resultado.innerText = 'Aquí aparecerá la cotización generada...';
-  resultado.className = 'sh-result placeholder';
+  mostrarResultado({ estado: 'vacia' });
   document.getElementById('inputKIU').focus();
 }
 
@@ -144,6 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnPegar').addEventListener('click', pegarTexto);
   document.getElementById('inputKIU').addEventListener('input', () => {
     document.getElementById('estadoPortapapeles').textContent = '';
+    invalidarCotizacion();
   });
   document.getElementById('btnGenerar').addEventListener('click', generarCotizacion);
   document.getElementById('btnCopiar').addEventListener('click', copiarTexto);

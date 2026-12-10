@@ -1,20 +1,17 @@
-const STORAGE_KEY = 'kiuwpConfig';
+import { TARIFAS_PREDETERMINADAS } from './cotizador.js';
 
-const DEFAULTS = {
-  taOneWay: 30700,
-  taRoundTrip: 49750,
-};
+const STORAGE_KEY = 'kiuwpConfig';
 
 export function cargarConfiguracion() {
   try {
     const guardados = localStorage.getItem(STORAGE_KEY);
     if (guardados) {
-      return { ...DEFAULTS, ...JSON.parse(guardados) };
+      return { ...TARIFAS_PREDETERMINADAS, ...JSON.parse(guardados) };
     }
   } catch {
     // fall through to defaults
   }
-  return { ...DEFAULTS };
+  return { ...TARIFAS_PREDETERMINADAS };
 }
 
 export function guardarConfiguracion() {
@@ -24,10 +21,6 @@ export function guardarConfiguracion() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
   document.getElementById('configModal').classList.remove('active');
   return config;
-}
-
-export function obtenerTA(tipo, config) {
-  return tipo === 'tramos' ? config.taRoundTrip : config.taOneWay;
 }
 
 export function abrirConfiguracion() {

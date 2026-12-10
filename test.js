@@ -1,13 +1,5 @@
 import assert from 'node:assert/strict';
-import {
-  extraerSegmentos,
-  detectarTipo,
-  extraerEquipaje,
-  extraerTotal,
-  extraerPasajeros,
-} from './js/parser.js';
-import { generarMensaje } from './js/formatter.js';
-import { obtenerTA } from './js/config.js';
+import { cotizar } from './js/cotizador.js';
 
 const input1 = `** KIU AVAILABILITY ** TO LPZ/SAN GIL, CO              MON 25MAY26
    1   9R    8839  Y9 B8 K6 M5 Q3 T2 VC  EOH   LPZ     07:25   08:55   N   0 DH6 1    01:30
@@ -127,60 +119,35 @@ const input4 = `** KIU AVAILABILITY ** TO BOG/BOGOTA, CO               WED 27MAY
 
  FARED: LPZ009RJV 1314/08MAY26`;
 
-function generarCotizacion(texto) {
-  const config = { taOneWay: 30700, taRoundTrip: 49750 };
-  const segmentos = extraerSegmentos(texto);
-  const tipo = detectarTipo(segmentos);
-  const equipaje = extraerEquipaje(texto);
-  const total = extraerTotal(texto);
-  const pasajeros = extraerPasajeros(texto);
-  const ta = obtenerTA(tipo, config);
-  const totalConTA = total + ta * pasajeros;
-
-  return {
-    segmentos,
-    tipo,
-    equipaje,
-    total,
-    pasajeros,
-    mensaje: generarMensaje(segmentos, tipo, equipaje, totalConTA, pasajeros),
-  };
-}
-
 function formatearCOP(num) {
   return new Intl.NumberFormat('es-CO').format(num);
 }
 
-function ejecutarPrueba(numero, nombre, input) {
+function ejecutarPrueba(numero, nombre, input, totalEsperado) {
   console.log('');
   console.log('='.repeat(60));
   console.log(`PRUEBA ${numero}: ${nombre}`);
   console.log('='.repeat(60));
-  const resultado = generarCotizacion(input);
+  const resultado = cotizar(input);
+  assert.equal(resultado.estado, 'valida', nombre);
+  assert.equal(resultado.totalConTA, totalEsperado, nombre);
+  assert.ok(resultado.mensaje.includes(`$${formatearCOP(totalEsperado)} COP`), nombre);
   console.log('Segmentos encontrados:', resultado.segmentos.length);
   console.log('Tipo:', resultado.tipo);
   console.log('Pasajeros:', resultado.pasajeros);
   if (resultado.segmentos.length > 0) {
     resultado.segmentos.forEach((s, i) => {
       console.log(
-        `  Tramo ${i + 1}: ${s.origen} → ${s.destino} ${s.salida}-${s.llegada} (${s.fecha})`,
+        `  Tramo ${i + 1}: ${s.origen} → ${s.destino} ${s.salida}-${s.llegada} (${s.dia} ${s.mes} ${s.anio})`,
       );
     });
   }
   console.log('Equipaje menor peso:', resultado.equipaje.menorPeso, 'kg');
-  console.log('Total:', formatearCOP(resultado.total));
-  console.log('Total con TA:', formatearCOP(resultado.totalConTA || resultado.total));
+  console.log('Total:', formatearCOP(resultado.totalNeto));
+  console.log('Total con TA:', formatearCOP(resultado.totalConTA));
   console.log('');
   console.log('MENSAJE:');
   console.log(resultado.mensaje);
-
-  const checks = [];
-  checks.push(resultado.segmentos.length > 0 ? '✓ Segmentos detectados' : '✗ Sin segmentos');
-  checks.push(resultado.total > 0 ? '✓ Total extraído' : '✗ Total no extraído');
-  checks.push(resultado.pasajeros > 0 ? '✓ Pasajeros extraídos' : '✗ Pasajeros no extraídos');
-  checks.push(resultado.mensaje.includes('COTIZACIÓN') ? '✓ Mensaje generado' : '✗ Mensaje vacío');
-  console.log('');
-  checks.forEach((c) => console.log(`  ${c}`));
 }
 
 const input5 = `** KIU AVAILABILITY ** TO EOH/MEDELLIN, CO             WED 13MAY26
@@ -231,14 +198,26 @@ ADT
 
 FARED: LPZ009RJV 1402/12MAY26 # WS`;
 
-ejecutarPrueba(1, 'ONE WAY (EOH → LPZ)', input1);
-ejecutarPrueba(2, 'ROUND TRIP (EOH → LPZ + LPZ → EOH)', input2);
-ejecutarPrueba(3, 'MÚLTIPLES TRAYECTOS (3 TRAMOS)', input3);
-ejecutarPrueba(4, 'VUELO EN CONEXIÓN (LPZ → EOH → BOG)', input4);
-ejecutarPrueba(5, '3 PASAJEROS', input5);
-ejecutarPrueba(6, '113MAYLPZBOG - 2 PASAJEROS, 2 OPCIONES DE VUELO', input6);
+ejecutarPrueba(1, 'ONE WAY (EOH → LPZ)', input1, 383400);
+ejecutarPrueba(2, 'ROUND TRIP (EOH → LPZ + LPZ → EOH)', input2, 663350);
+ejecutarPrueba(3, 'MÚLTIPLES TRAYECTOS (3 TRAMOS)', input3, 1242150);
+ejecutarPrueba(4, 'VUELO EN CONEXIÓN (LPZ → EOH → BOG)', input4, 720000);
+ejecutarPrueba(5, '3 PASAJEROS', input5, 1624500);
+ejecutarPrueba(6, '113MAYLPZBOG - 2 PASAJEROS, 2 OPCIONES DE VUELO', input6, 1440000);
 
-const diurna = generarCotizacion(input4);
+assert.deepEqual(cotizar('  '), { estado: 'error', motivo: 'sin-texto' });
+assert.deepEqual(cotizar('texto ajeno a KIU'), { estado: 'error', motivo: 'sin-vuelos' });
+assert.deepEqual(cotizar(input1.replace('TOTALS', '')), { estado: 'error', motivo: 'sin-total' });
+assert.deepEqual(cotizar(input1, { taOneWay: 'inválida' }), {
+  estado: 'error',
+  motivo: 'total-invalido',
+});
+
+const tarifas = { taOneWay: 1000, taRoundTrip: 5000 };
+assert.equal(cotizar(input5, tarifas).totalConTA, 1535400);
+assert.equal(cotizar(input2, tarifas).totalConTA, 618600);
+
+const diurna = cotizar(input4);
 assert.equal(diurna.tipo, 'conexion');
 assert.ok(
   diurna.mensaje.includes(
@@ -257,7 +236,7 @@ const finDeAnio = `** KIU AVAILABILITY ** TO BOG/BOGOTA, CO THU 31DEC26
   2 9R8605Y 01JAN FR EOHBOG SS1 0145 0300
   FARE (IN COP)
   TOTALS 1 570000 119300 0 689300`;
-const nocturna = generarCotizacion(finDeAnio);
+const nocturna = cotizar(finDeAnio);
 assert.equal(nocturna.tipo, 'conexion');
 assert.equal(nocturna.segmentos[1].anio, 2027);
 assert.match(nocturna.mensaje, /22:10 – 00:10 \(\+1 día\)/);
@@ -265,11 +244,11 @@ assert.match(nocturna.mensaje, /Escala en Medellín \(EOH\): 1 h 35 min/);
 assert.match(nocturna.mensaje, /viernes, 1 de enero de 2027/);
 assert.match(nocturna.mensaje, /Duración total: 4 h 50 min/);
 
-const esperaHastaManana = generarCotizacion(finDeAnio.replace('2210 0010', '2110 2310'));
+const esperaHastaManana = cotizar(finDeAnio.replace('2210 0010', '2110 2310'));
 assert.match(esperaHastaManana.mensaje, /Escala en Medellín \(EOH\): 2 h 35 min/);
 assert.match(esperaHastaManana.mensaje, /Duración total: 5 h 50 min/);
 
-const tresVuelos = generarCotizacion(
+const tresVuelos = cotizar(
   input4.replace('1543 1655', '1543 1655\n  3 9R8610Y 27MAY WE BOGCLO SS1 1800 1900'),
 );
 assert.equal(tresVuelos.tipo, 'conexion');
@@ -280,11 +259,11 @@ assert.deepEqual(tresVuelos.mensaje.match(/Escala en [^*]+/g), [
 assert.match(tresVuelos.mensaje, /18:00 – 19:00 \| Bogotá \(BOG\) → Cali \(CLO\)/);
 assert.match(tresVuelos.mensaje, /Duración total: 7 h 40 min/);
 
-const solapada = generarCotizacion(input4.replace('1543 1655', '1200 1312'));
+const solapada = cotizar(input4.replace('1543 1655', '1200 1312'));
 assert.match(solapada.mensaje, /\*Escala en Medellín \(EOH\)\*/);
 assert.doesNotMatch(solapada.mensaje, /Duración total/);
-assert.equal(generarCotizacion(input2).tipo, 'tramos');
-assert.doesNotMatch(generarCotizacion(input1).mensaje, /Escala en/);
+assert.equal(cotizar(input2).tipo, 'tramos');
+assert.doesNotMatch(cotizar(input1).mensaje, /Escala en/);
 
 console.log('');
 console.log('✓ TODAS LAS PRUEBAS COMPLETADAS');

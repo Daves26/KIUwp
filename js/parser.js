@@ -1,5 +1,3 @@
-import { formatearCiudad, formatearFecha } from './formatter.js';
-
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -77,13 +75,10 @@ function agregarSegmento(
   const seg = {
     origen,
     destino,
-    origenCiudad: formatearCiudad(origen),
-    destinoCiudad: formatearCiudad(destino),
-    fecha: formatearFecha(dia.padStart(2, '0'), mes, anio - 2000),
-    fechaDisponibilidad: formatearFecha(fechaBase.dia, fechaBase.mes, fechaBase.anio - 2000),
     dia: Number(dia),
     mes,
     anio,
+    fechaDisponibilidad: `${fechaBase.anio}-${fechaBase.mes}-${fechaBase.dia}`,
     salida,
     llegada,
   };
@@ -94,7 +89,9 @@ function agregarSegmento(
       s.destino === seg.destino &&
       s.salida === seg.salida &&
       s.llegada === seg.llegada &&
-      s.fecha === seg.fecha,
+      s.dia === seg.dia &&
+      s.mes === seg.mes &&
+      s.anio === seg.anio,
   );
 
   if (!existe) {
@@ -106,7 +103,8 @@ export function detectarTipo(segmentos) {
   if (segmentos.length <= 1) return 'unico';
 
   // Los vuelos de una misma disponibilidad pueden continuar después de medianoche.
-  const fechaBase = (s) => s.fechaDisponibilidad ?? `${s.dia}-${s.mes}-${s.anio}`;
+  const fechaBase = (s) =>
+    s.fechaDisponibilidad ?? `${s.anio}-${s.mes}-${String(s.dia).padStart(2, '0')}`;
   if (segmentos.some((s) => fechaBase(s) !== fechaBase(segmentos[0]))) return 'tramos';
 
   for (let i = 0; i < segmentos.length - 1; i++) {
