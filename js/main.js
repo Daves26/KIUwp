@@ -10,9 +10,11 @@ const MENSAJES_ERROR = {
   'total-invalido':
     'No se pudo calcular el total. Revisa la tarifa administrativa y los pasajeros.',
 };
+const movimientoReducido = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let resultadoActual = { estado: 'vacia' };
 let versionLimpieza = 0;
+let animacionAltura;
 
 function actualizarBotonCopiar() {
   const boton = document.getElementById('btnCopiar');
@@ -21,13 +23,29 @@ function actualizarBotonCopiar() {
 }
 
 function mostrarResultado(resultado) {
-  resultadoActual = resultado;
   const salida = document.getElementById('resultado');
+  const animar = !movimientoReducido.matches && typeof salida.animate === 'function';
+  const alturaAnterior = animar ? salida.offsetHeight : 0;
+  animacionAltura?.cancel();
+
+  resultadoActual = resultado;
   salida.className = `sh-result ${CLASES_RESULTADO[resultado.estado]}`;
   salida.textContent = resultado.mensaje ?? MENSAJES_ERROR[resultado.motivo] ?? '';
 
   document.getElementById('estadoCopia').textContent = '';
   actualizarBotonCopiar();
+
+  if (!animar) return;
+  const alturaNueva = salida.offsetHeight;
+  if (alturaAnterior === alturaNueva) return;
+
+  animacionAltura = salida.animate(
+    [
+      { height: `${alturaAnterior}px`, overflowY: 'hidden' },
+      { height: `${alturaNueva}px`, overflowY: 'hidden' },
+    ],
+    { duration: 220, easing: 'ease-out' },
+  );
 }
 
 function invalidarCotizacion() {
