@@ -142,6 +142,7 @@ button:focus-visible {
 }
 
 .sh-body {
+  --altura-cuadro: clamp(305px, 44vh, 415px);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
@@ -184,7 +185,7 @@ button:focus-visible {
 .sh-textarea,
 .sh-result {
   width: 100%;
-  height: clamp(270px, 39vh, 370px);
+  height: var(--altura-cuadro);
   min-height: 180px;
   flex: 1 1 auto;
   padding: 15px 16px;
@@ -216,6 +217,8 @@ button:focus-visible {
 }
 
 .sh-result.success {
+  height: auto;
+  min-height: var(--altura-cuadro);
   border-color: var(--success);
 }
 
@@ -226,13 +229,9 @@ button:focus-visible {
 
 .sh-actions {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 18px;
-}
-
-.sh-input-actions {
   justify-content: space-between;
   gap: 8px;
+  margin-top: 18px;
 }
 
 .btn-accent,
@@ -416,13 +415,9 @@ kbd {
 
 @media (max-width: 740px) {
   .sh-body {
+    --altura-cuadro: 255px;
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
-  }
-
-  .sh-textarea,
-  .sh-result {
-    height: 215px;
   }
 }
 
@@ -434,10 +429,6 @@ kbd {
   .sh-textarea,
   .sh-config-input {
     font-size: 16px;
-  }
-
-  .sh-actions > button:only-child {
-    width: 100%;
   }
 
   .sh-footer {

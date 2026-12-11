@@ -12,10 +12,11 @@ const MENSAJES_ERROR = {
 };
 
 let resultadoActual = { estado: 'vacia' };
+let versionLimpieza = 0;
 
 function actualizarBotonCopiar() {
   const boton = document.getElementById('btnCopiar');
-  boton.textContent = 'Copiar mensaje';
+  boton.textContent = 'Copiar';
   boton.disabled = resultadoActual.estado !== 'valida';
 }
 
@@ -68,11 +69,13 @@ async function pegarTexto(evento) {
   const boton = evento.currentTarget;
   const entrada = document.getElementById('inputKIU');
   const estado = document.getElementById('estadoPortapapeles');
+  const version = versionLimpieza;
   boton.disabled = true;
   estado.textContent = '';
 
   try {
     const texto = await navigator.clipboard.readText();
+    if (version !== versionLimpieza) return;
     if (!texto.trim()) {
       estado.textContent = 'El portapapeles no contiene texto.';
       return;
@@ -82,14 +85,18 @@ async function pegarTexto(evento) {
     entrada.setSelectionRange(entrada.value.length, entrada.value.length);
     invalidarCotizacion();
   } catch {
-    estado.textContent = 'No se pudo leer el portapapeles. Pega el texto directamente en el campo.';
+    if (version === versionLimpieza) {
+      estado.textContent =
+        'No se pudo leer el portapapeles. Pega el texto directamente en el campo.';
+    }
   } finally {
     boton.disabled = false;
-    entrada.focus();
+    if (version === versionLimpieza) entrada.focus();
   }
 }
 
 function limpiarTexto() {
+  versionLimpieza += 1;
   document.getElementById('inputKIU').value = '';
   document.getElementById('estadoPortapapeles').textContent = '';
   mostrarResultado({ estado: 'vacia' });
@@ -140,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
     invalidarCotizacion();
   });
   document.getElementById('btnGenerar').addEventListener('click', generarCotizacion);
+  document.getElementById('btnLimpiar').addEventListener('click', limpiarTexto);
   document.getElementById('btnCopiar').addEventListener('click', copiarTexto);
   document.getElementById('btnAyuda').addEventListener('click', toggleAyudaTeclado);
   document.getElementById('btnCerrarAyuda').addEventListener('click', toggleAyudaTeclado);
